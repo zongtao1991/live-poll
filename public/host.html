@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LivePoll — 主持人</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+</head>
+<body class="dark-theme">
+  <div class="app">
+    <header class="top-bar">
+      <div class="top-left">
+        <a href="/" class="back-link">←</a>
+        <span class="session-title" id="sessionTitle">Loading...</span>
+        <span class="session-code" id="sessionCode">------</span>
+      </div>
+      <div class="top-right">
+        <span class="participant-count" id="participantCount">0 人参与</span>
+        <button id="btnEndSession" class="btn btn-danger btn-small">结束会话</button>
+      </div>
+    </header>
+
+    <div class="host-main">
+      <div class="question-panel">
+        <h3>题目列表</h3>
+        <div id="questionList" class="question-list"></div>
+      </div>
+
+      <div class="display-panel">
+        <div id="waitingScreen" class="screen">
+          <h2>等待观众加入...</h2>
+          <div class="big-code" id="bigCode">------</div>
+          <p>扫描二维码或输入会话码</p>
+        </div>
+
+        <div id="questionScreen" class="screen" style="display:none">
+          <div class="question-header">
+            <span class="question-number" id="questionNumber">Q1</span>
+            <span class="question-timer" id="questionTimer">30</span>
+          </div>
+          <h2 class="question-text" id="questionText">-</h2>
+          <div id="optionsDisplay" class="options-display"></div>
+          <div class="answer-count-bar">
+            <span id="answerCount">0</span> / <span id="totalParticipants">0</span> 人已作答
+          </div>
+        </div>
+
+        <div id="resultScreen" class="screen" style="display:none">
+          <h2 id="resultTitle">-</h2>
+          <div class="chart-container">
+            <canvas id="resultChart"></canvas>
+          </div>
+          <button id="btnNext" class="btn btn-primary">下一题</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get('session');
+    const sessionCode = params.get('code');
+    let socket, questions, currentQIndex, resultChart, participantCount = 0;
+    let timerInterval;
+
+    document.getElementById('sessionCode').textContent = sessionCode;
+    document.getElementById('bigCode').textContent = sessionCode;
+
+    // 加载会话数据
+    fetch(`/api/sessions/${sessionId}`).then(r => r.json()).then(data => {
+      document.getElementById('sessionTitle').textContent = data.session.title;
+      questions = data.questions;
+      participantCount = data.participants.length;
+      document.getElementById('participantCount').textContent = participantCount + ' 人参与';
+      document.getElementById('totalParticipants').textContent = participantCount;
+      renderQuestionList();
+    });
+
+    socket = io();
+    
+    function rejoinSession() {
+      socket.emit('session:rejoin-host', { sessionId });
+    }
+    
+    if (socket.connected) {
+      rejoinSession();
+    } else {
+      socket.on('connect', rejoinSession);
+    }
+    
+    socket.on('session:rejoined', ({ session, questions: qs, participants }) => {
+      questions = qs;
+      participantCount = participants.length;
+      document.getElementById('participantCount').textContent = participantCount + ' 人参与';
+      document.getElementById('totalParticipants').textContent = participantCount;
+      renderQuestionList();
+    });
+
+    socket.on('participant:joined', ({ count }) => {
+      participantCount = count;
+      document.getElementById('participantCount').textContent = count + ' 人参与';
+      document.getElementById('totalParticipants').textContent = count;
+    });
+
+    socket.on('answer:count', ({ questionId, count }) => {
+      document.getElementById('answerCount').textContent = count;
+    });
+
+    socket.on('question:started', ({ questionId, question, questionIndex, endTime }) => {
+      // 收到服务器确认后，显示题目并启动倒计时
+      currentQIndex = questionIndex;
+      const opts = question.options ? JSON.parse(question.options) : [];
+      
+      document.getElementById('questionNumber').textContent = `Q${questionIndex + 1}`;
+      document.getElementById('questionText').textContent = question.text;
+      document.getElementById('optionsDisplay').innerHTML = opts.map(o =>
+        `<div class="option-item">${o}</div>`
+      ).join('');
+      document.getElementById('answerCount').textContent = '0';
+
+      document.getElementById('waitingScreen').style.display = 'none';
+      document.getElementById('questionScreen').style.display = '';
+      document.getElementById('resultScreen').style.display = 'none';
+
+      // 启动倒计时
+      startTimer(endTime);
+    });
+
+    socket.on('question:closed', ({ questionId, results, total }) => {
+      clearInterval(timerInterval);
+      showResults(questionId, results, total);
+    });
+
+    socket.on('session:ended', () => {
+      alert('会话已结束');
+      window.location.href = '/';
+    });
+
+    function renderQuestionList() {
+      const el = document.getElementById('questionList');
+      el.innerHTML = questions.map((q, i) => {
+        const opts = q.options ? JSON.parse(q.options) : [];
+        return `<div class="q-item ${q.status}" data-index="${i}">
+          <div class="q-title">Q${i+1}: ${q.text}</div>
+          <div class="q-meta">${opts.length}个选项 · ${q.timeLimit}秒</div>
+          <button class="btn btn-small btn-start" data-index="${i}" ${q.status === 'closed' ? 'disabled' : ''}>
+            ${q.status === 'active' ? '进行中' : q.status === 'closed' ? '已结束' : '开始'}
+          </button>
+        </div>`;
+      }).join('');
+
+      el.querySelectorAll('.btn-start').forEach(btn => {
+        btn.addEventListener('click', () => startQuestion(parseInt(btn.dataset.index)));
+      });
+    }
+
+    function startQuestion(index) {
+      currentQIndex = index;
+      const q = questions[index];
+      
+      // 发送开始题目请求，等待服务器确认后再显示
+      socket.emit('question:start', { questionId: q.id, timeLimit: q.timeLimit });
+    }
+
+    function startTimer(endTime) {
+      clearInterval(timerInterval);
+      
+      function updateTimer() {
+        const remaining = Math.max(0, Math.round((endTime - Date.now()) / 1000));
+        document.getElementById('questionTimer').textContent = remaining;
+        if (remaining <= 0) {
+          clearInterval(timerInterval);
+        }
+      }
+      
+      updateTimer();
+      timerInterval = setInterval(updateTimer, 1000);
+    }
+
+    function showResults(questionId, results, total) {
+      document.getElementById('questionScreen').style.display = 'none';
+      document.getElementById('resultScreen').style.display = '';
+      const q = questions.find(q => q.id === questionId);
+      document.getElementById('resultTitle').textContent = q ? q.text : '结果';
+
+      if (resultChart) resultChart.destroy();
+      const ctx = document.getElementById('resultChart').getContext('2d');
+      const labels = results.map(r => r.answer);
+      const data = results.map(r => r.count);
+      resultChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{ label: '票数', data, backgroundColor: '#e94560' }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+      });
+
+      // 标记题目已结束
+      if (q) q.status = 'closed';
+      renderQuestionList();
+
+      const nextBtn = document.getElementById('btnNext');
+      if (currentQIndex < questions.length - 1) {
+        nextBtn.style.display = '';
+        nextBtn.onclick = () => startQuestion(currentQIndex + 1);
+      } else {
+        nextBtn.textContent = '结束会话';
+        nextBtn.onclick = () => socket.emit('session:end');
+      }
+    }
+
+    document.getElementById('btnEndSession').addEventListener('click', () => {
+      if (confirm('确定结束会话？')) socket.emit('session:end');
+    });
+  </script>
+</body>
+</html>

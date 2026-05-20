@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LivePoll — 投票</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="dark-theme">
+  <div class="audience-app">
+    <header class="audience-header">
+      <span id="sessionTitle">-</span>
+      <span class="my-nick" id="myNick">-</span>
+    </header>
+
+    <div id="waitingArea" class="audience-waiting">
+      <h2>✅ 已加入</h2>
+      <p>等待主持人开始出题...</p>
+    </div>
+
+    <div id="questionArea" class="audience-question" style="display:none">
+      <div class="aq-header">
+        <span class="aq-number" id="aqNumber">Q1</span>
+        <span class="aq-timer" id="aqTimer">30</span>
+      </div>
+      <h2 class="aq-text" id="aqText">-</h2>
+      <div id="aqOptions" class="aq-options"></div>
+      <div id="aqTextAnswer" style="display:none">
+        <input type="text" id="aqTextInput" placeholder="输入你的答案">
+        <button id="btnSubmitText" class="btn btn-primary">提交</button>
+      </div>
+    </div>
+
+    <div id="submittedArea" class="audience-submitted" style="display:none">
+      <h2>✅ 已提交</h2>
+      <p>等待其他人...</p>
+    </div>
+
+    <div id="endedArea" class="audience-ended" style="display:none">
+      <h2>会话已结束</h2>
+      <p>感谢参与！</p>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get('session');
+    const participantId = params.get('pid');
+    let socket, currentQuestionId, timerInterval;
+
+    // 加载会话信息
+    fetch(`/api/sessions/${sessionId}`).then(r => r.json()).then(data => {
+      document.getElementById('sessionTitle').textContent = data.session.title;
+      const me = data.participants.find(p => p.id === participantId);
+      if (me) document.getElementById('myNick').textContent = me.nickname;
+    });
+
+    socket = io();
+    
+    function rejoinSession() {
+      socket.emit('session:join', { sessionId, participantId });
+    }
+    
+    if (socket.connected) {
+      rejoinSession();
+    } else {
+      socket.on('connect', rejoinSession);
+    }
+
+    socket.on('question:started', ({ questionId, question, endTime, questionIndex, hasSubmitted }) => {
+      currentQuestionId = questionId;
+      const opts = question.options ? JSON.parse(question.options) : [];
+      
+      document.getElementById('aqNumber').textContent = `Q${questionIndex + 1}`;
+      document.getElementById('aqText').textContent = question.text;
+
+      if (opts.length > 0) {
+        document.getElementById('aqOptions').innerHTML = opts.map((o, i) =>
+          `<button class="aq-option" data-answer="${o}">${o}</button>`
+        ).join('');
+        document.getElementById('aqOptions').style.display = '';
+        document.getElementById('aqTextAnswer').style.display = 'none';
+
+        // 绑定选项按钮点击事件
+        document.querySelectorAll('.aq-option').forEach(btn => {
+          btn.addEventListener('click', () => {
+            // 点击后立即禁用所有选项按钮
+            disableAnswerButtons();
+            socket.emit('answer:submit', { questionId, answer: btn.dataset.answer });
+            showSubmitted();
+          });
+        });
+      } else {
+        document.getElementById('aqOptions').style.display = 'none';
+        document.getElementById('aqTextAnswer').style.display = '';
+        document.getElementById('btnSubmitText').onclick = () => {
+          const text = document.getElementById('aqTextInput').value.trim();
+          if (!text) return;
+          // 点击后立即禁用提交按钮
+          disableAnswerButtons();
+          socket.emit('answer:submit', { questionId, answer: text });
+          showSubmitted();
+        };
+      }
+
+      // 如果已经提交过，直接显示已提交状态并禁用按钮
+      if (hasSubmitted) {
+        showSubmitted();
+        disableAnswerButtons();
+      } else {
+        document.getElementById('waitingArea').style.display = 'none';
+        document.getElementById('questionArea').style.display = '';
+        document.getElementById('submittedArea').style.display = 'none';
+      }
+
+      startTimer(endTime);
+    });
+
+    function disableAnswerButtons() {
+      // 禁用所有选项按钮
+      document.querySelectorAll('.aq-option').forEach(btn => {
+        btn.disabled = true;
+        btn.style.opacity = '0.5';
+        btn.style.cursor = 'not-allowed';
+      });
+      // 禁用文本提交按钮
+      const textBtn = document.getElementById('btnSubmitText');
+      if (textBtn) {
+        textBtn.disabled = true;
+        textBtn.style.opacity = '0.5';
+        textBtn.style.cursor = 'not-allowed';
+      }
+    }
+
+    // 处理提交成功的确认
+    socket.on('answer:submitted', ({ questionId }) => {
+      // 确保按钮已禁用
+      disableAnswerButtons();
+    });
+
+    // 处理重复提交的情况
+    socket.on('answer:already-submitted', ({ questionId }) => {
+      // 显示已提交状态
+      showSubmitted();
+      disableAnswerButtons();
+    });
+
+    function startTimer(endTime) {
+      clearInterval(timerInterval);
+      
+      function updateTimer() {
+        const remaining = Math.max(0, Math.round((endTime - Date.now()) / 1000));
+        document.getElementById('aqTimer').textContent = remaining;
+        if (remaining <= 0) {
+          clearInterval(timerInterval);
+        }
+      }
+      
+      updateTimer();
+      timerInterval = setInterval(updateTimer, 1000);
+    }
+
+    socket.on('question:closed', () => {
+      clearInterval(timerInterval);
+      document.getElementById('questionArea').style.display = 'none';
+      document.getElementById('submittedArea').innerHTML = '<h2>⏰ 时间到</h2><p>等待结果...</p>';
+    });
+
+    socket.on('session:ended', () => {
+      document.getElementById('waitingArea').style.display = 'none';
+      document.getElementById('questionArea').style.display = 'none';
+      document.getElementById('submittedArea').style.display = 'none';
+      document.getElementById('endedArea').style.display = '';
+    });
+
+    function showSubmitted() {
+      document.getElementById('questionArea').style.display = 'none';
+      document.getElementById('submittedArea').style.display = '';
+      document.getElementById('submittedArea').innerHTML = '<h2>✅ 已提交</h2><p>等待其他人...</p>';
+    }
+  </script>
+</body>
+</html>

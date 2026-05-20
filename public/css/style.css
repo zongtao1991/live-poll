@@ -1,0 +1,111 @@
+/* 全局 */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body.dark-theme {
+  --bg: #0f172a;
+  --bg2: #1e293b;
+  --bg3: #334155;
+  --accent: #3b82f6;
+  --accent2: #60a5fa;
+  --danger: #ef4444;
+  --text: #f1f5f9;
+  --text2: #94a3b8;
+  --border: #475569;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+}
+
+/* Landing */
+.container { max-width: 800px; margin: 0 auto; padding: 60px 20px; }
+.hero { text-align: center; margin-bottom: 40px; }
+.hero h1 { font-size: 2.5rem; margin-bottom: 8px; }
+.hero p { color: var(--text2); }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.card { background: var(--bg2); padding: 28px; border-radius: 12px; }
+.card h2 { font-size: 1.2rem; margin-bottom: 8px; }
+.card p { color: var(--text2); margin-bottom: 16px; font-size: 13px; }
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 6px; }
+.form-group input, .form-group textarea {
+  width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--bg); color: var(--text); font-size: 14px;
+  font-family: inherit;
+}
+
+/* Buttons */
+.btn { border: none; border-radius: 8px; cursor: pointer; padding: 10px 20px; font-size: 14px; transition: all 0.15s; }
+.btn-primary { background: var(--accent); color: #fff; width: 100%; }
+.btn-primary:hover { background: var(--accent2); }
+.btn-small { padding: 6px 12px; font-size: 12px; }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-start { background: var(--accent); color: #fff; padding: 4px 10px; font-size: 11px; }
+.btn-start:disabled { background: var(--bg3); cursor: default; }
+
+/* Host App */
+.app { display: flex; flex-direction: column; height: 100vh; }
+.top-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; background: var(--bg2); border-bottom: 1px solid var(--border); }
+.top-left, .top-right { display: flex; align-items: center; gap: 12px; }
+.back-link { color: var(--text2); text-decoration: none; font-size: 18px; }
+.session-title { font-weight: 600; }
+.session-code { background: var(--accent); color: #fff; padding: 3px 10px; border-radius: 6px; font-weight: 700; letter-spacing: 2px; font-size: 16px; }
+.participant-count { color: var(--text2); font-size: 13px; }
+
+.host-main { display: flex; flex: 1; overflow: hidden; }
+.question-panel { width: 280px; background: var(--bg2); border-right: 1px solid var(--border); padding: 16px; overflow-y: auto; }
+.question-panel h3 { font-size: 12px; color: var(--text2); text-transform: uppercase; margin-bottom: 12px; letter-spacing: 1px; }
+.question-list { display: flex; flex-direction: column; gap: 8px; }
+.q-item { background: var(--bg); padding: 12px; border-radius: 8px; border: 1px solid transparent; }
+.q-item.active { border-color: var(--accent); }
+.q-item.closed { opacity: 0.5; }
+.q-title { font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+.q-meta { font-size: 11px; color: var(--text2); margin-bottom: 8px; }
+
+.display-panel { flex: 1; display: flex; align-items: center; justify-content: center; }
+.screen { text-align: center; max-width: 600px; width: 100%; padding: 20px; }
+.big-code { font-size: 4rem; font-weight: 700; letter-spacing: 8px; color: var(--accent); margin: 20px 0; }
+
+.question-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.question-number { font-size: 1.5rem; font-weight: 700; color: var(--accent); }
+.question-timer { font-size: 2rem; font-weight: 700; color: var(--danger); }
+.question-text { font-size: 1.5rem; margin-bottom: 24px; }
+.options-display { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+.option-item { background: var(--bg2); padding: 14px 20px; border-radius: 8px; text-align: left; font-size: 16px; }
+.answer-count-bar { color: var(--text2); font-size: 14px; }
+
+.chart-container { max-width: 500px; margin: 20px auto; }
+
+/* Audience */
+.audience-app { max-width: 500px; margin: 0 auto; padding: 20px; min-height: 100vh; display: flex; flex-direction: column; }
+.audience-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+.my-nick { color: var(--text2); font-size: 13px; }
+.audience-waiting, .audience-submitted, .audience-ended { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.audience-waiting h2, .audience-submitted h2, .audience-ended h2 { font-size: 1.8rem; margin-bottom: 10px; }
+.audience-question { flex: 1; }
+.aq-header { display: flex; justify-content: space-between; margin-bottom: 20px; }
+.aq-number { font-weight: 700; color: var(--accent); font-size: 1.2rem; }
+.aq-timer { font-weight: 700; color: var(--danger); font-size: 1.5rem; }
+.aq-text { font-size: 1.3rem; margin-bottom: 20px; }
+.aq-options { display: flex; flex-direction: column; gap: 10px; }
+.aq-option {
+  background: var(--bg2); border: 2px solid var(--border); color: var(--text);
+  padding: 16px 20px; border-radius: 10px; font-size: 16px; cursor: pointer;
+  text-align: left; transition: all 0.15s;
+}
+.aq-option:hover { border-color: var(--accent); background: var(--bg3); }
+.aq-option.selected { border-color: var(--accent); background: rgba(59,130,246,0.2); }
+#aqTextAnswer { display: flex; gap: 10px; }
+#aqTextInput { flex: 1; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 16px; }
+#btnSubmitText { width: auto; padding: 12px 24px; }
+
+@media (max-width: 768px) {
+  .cards { grid-template-columns: 1fr; }
+  .host-main { flex-direction: column; }
+  .question-panel { width: 100%; height: 120px; flex-direction: row; display: flex; gap: 10px; overflow-x: auto; }
+  .question-panel h3 { display: none; }
+  .q-item { min-width: 160px; flex-shrink: 0; }
+  .big-code { font-size: 2.5rem; letter-spacing: 4px; }
+}
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }

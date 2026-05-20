@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LivePoll — 实时投票</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="dark-theme">
+  <div class="container">
+    <header class="hero">
+      <h1>📊 LivePoll</h1>
+      <p>课堂实时投票工具 — 主持人出题，观众实时作答</p>
+    </header>
+
+    <div class="cards">
+      <div class="card">
+        <h2>🎤 我是主持人</h2>
+        <p>创建投票会话，出题给观众</p>
+        <div class="form-group">
+          <input type="text" id="hostName" placeholder="你的昵称" maxlength="20">
+        </div>
+        <div class="form-group">
+          <input type="text" id="sessionTitle" placeholder="会话标题（如：第三章随堂测验）" maxlength="60">
+        </div>
+        <div class="form-group">
+          <label>题目（每行一题，格式：题目|选项1,选项2,选项3）</label>
+          <textarea id="questionsInput" rows="5" placeholder="JavaScript的基本数据类型有哪些？|String,Number,Boolean,Null,Undefined,Symbol&#10;HTTP状态码200表示什么？|请求成功,重定向,客户端错误,服务端错误"></textarea>
+        </div>
+        <button id="btnCreate" class="btn btn-primary">创建会话</button>
+      </div>
+
+      <div class="card">
+        <h2>🙋 我是观众</h2>
+        <p>输入会话码参与投票</p>
+        <div class="form-group">
+          <input type="text" id="joinNick" placeholder="你的昵称" maxlength="20">
+        </div>
+        <div class="form-group">
+          <input type="text" id="joinCode" placeholder="6位会话码" maxlength="6" style="text-transform:uppercase;font-size:1.3em;text-align:center;letter-spacing:4px">
+        </div>
+        <button id="btnJoin" class="btn btn-primary">加入会话</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+
+    document.getElementById('btnCreate').addEventListener('click', () => {
+      const hostName = document.getElementById('hostName').value.trim();
+      const title = document.getElementById('sessionTitle').value.trim();
+      const raw = document.getElementById('questionsInput').value.trim();
+      if (!hostName) return alert('请输入昵称');
+      if (!title) return alert('请输入会话标题');
+
+      const questions = raw.split('\n').filter(l => l.trim()).map(line => {
+        const parts = line.split('|');
+        return {
+          text: parts[0].trim(),
+          type: 'single',
+          options: parts[1] ? parts[1].split(',').map(o => o.trim()) : [],
+          timeLimit: 30
+        };
+      });
+
+      socket.emit('session:create', { title, hostNickname: hostName, questions });
+    });
+
+    document.getElementById('btnJoin').addEventListener('click', () => {
+      const nick = document.getElementById('joinNick').value.trim();
+      const code = document.getElementById('joinCode').value.trim().toUpperCase();
+      if (!nick) return alert('请输入昵称');
+      if (!code || code.length !== 6) return alert('请输入6位会话码');
+      socket.emit('session:join', { code, nickname: nick });
+    });
+
+    socket.on('session:created', ({ session, code, hostToken }) => {
+      window.location.href = `/host.html?session=${session.id}&code=${code}&token=${hostToken}`;
+    });
+
+    socket.on('session:joined', ({ session, participant }) => {
+      window.location.href = `/audience.html?session=${session.id}&pid=${participant.id}`;
+    });
+
+    socket.on('error', ({ message }) => alert(message));
+  </script>
+</body>
+</html>

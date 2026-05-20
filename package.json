@@ -1,0 +1,15 @@
+{
+  "name": "live-poll",
+  "version": "1.0.0",
+  "description": "课堂实时投票工具 — 主持人出题，观众实时作答",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/app.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "socket.io": "^4.7.2",
+    "better-sqlite3": "^9.4.3",
+    "nanoid": "^3.3.7"
+  }
+}
